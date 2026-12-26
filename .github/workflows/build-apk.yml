@@ -1,0 +1,101 @@
+name: Build Website APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      website_url:
+        description: "HTTPS website URL"
+        required: true
+        type: string
+      app_name:
+        description: "Application name"
+        required: true
+        type: string
+      package_name:
+        description: "Android package name"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create Capacitor project
+        shell: bash
+        env:
+          SITE_URL: ${{ inputs.website_url }}
+          APP_NAME: ${{ inputs.app_name }}
+          APP_ID: ${{ inputs.package_name }}
+        run: |
+          set -e
+
+          [[ "$SITE_URL" =~ ^https:// ]] || exit 1
+          [[ "$APP_ID" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ ]] || exit 1
+
+          mkdir website-apk
+          cd website-apk
+
+          cat > package.json <<'EOF'
+          {
+            "name": "website-apk",
+            "version": "1.0.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/core": "^7.0.0",
+              "@capacitor/android": "^7.0.0"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "^7.0.0"
+            }
+          }
+          EOF
+
+          npm install
+
+          cat > capacitor.config.json <<EOF
+          {
+            "appId": "$APP_ID",
+            "appName": "$APP_NAME",
+            "webDir": "www",
+            "server": {
+              "url": "$SITE_URL",
+              "cleartext": false
+            }
+          }
+          EOF
+
+          mkdir www
+          echo '<html><body>Loading...</body></html>' > www/index.html
+
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd website-apk/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Website-APK
+          path: website-apk/android/app/build/outputs/apk/debug/app-debug.apk
