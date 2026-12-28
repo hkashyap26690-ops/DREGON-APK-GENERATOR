@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DREGON APK GENERATOR</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080808;color:white;
+ font-family:Arial,sans-serif;padding:20px
+}
+.container{max-width:480px;margin:25px auto}
+.logo{
+ text-align:center;font-size:30px;font-weight:900;
+ color:#ff6a00;margin:25px 0
+}
+.subtitle{text-align:center;color:#aaa;margin-bottom:30px}
+.card{
+ background:#171717;border:1px solid #333;
+ padding:22px;border-radius:16px
+}
+h2{color:#ff6a00;text-align:center}
+label{display:block;margin:18px 0 8px;color:#ddd}
+input{
+ width:100%;padding:14px;border-radius:9px;
+ border:1px solid #444;background:#090909;
+ color:white;font-size:15px
+}
+button{
+ width:100%;padding:15px;margin-top:22px;
+ background:#ff6a00;color:white;border:0;
+ border-radius:10px;font-size:17px;font-weight:bold
+}
+.note{color:#aaa;font-size:12px;line-height:1.6}
+.footer{text-align:center;color:#666;margin-top:25px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="container">
+ <div class="logo">🐉 DREGON</div>
+ <div class="subtitle">YOUR ANDROID APP BUILDER</div>
+
+ <div class="card">
+  <h2>APK GENERATOR</h2>
+
+  <label>Website URL</label>
+  <input id="url" type="url" placeholder="https://example.com">
+
+  <label>App Name</label>
+  <input id="appname" type="text" placeholder="My Android App">
+
+  <label>Package Name</label>
+  <input id="package" type="text" placeholder="com.example.myapp">
+
+  <label>App Icon (PNG)</label>
+  <input id="icon" type="file" accept="image/png">
+
+  <button onclick="checkForm()">CONTINUE</button>
+
+  <p class="note">
+   APK builds will run through a cloud build system.
+   This page is the setup interface; APK generation
+   will be connected in the next steps.
+  </p>
+ </div>
+ <div class="footer">DREGON APK GENERATOR • VERSION 1.0</div>
+</div>
+
+<script>
+function checkForm(){
+ const url=document.getElementById("url").value.trim();
+ const name=document.getElementById("appname").value.trim();
+ const pkg=document.getElementById("package").value.trim();
+ const icon=document.getElementById("icon").files[0];
+
+ if(!url || !name || !pkg || !icon){
+  alert("Please fill all fields and select a PNG icon.");
+  return;
+ }
+ try{
+  const parsed=new URL(url);
+  if(parsed.protocol!=="https:") throw new Error();
+ }catch(e){
+  alert("Please enter a valid HTTPS website URL.");
+  return;
+ }
+ if(!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(pkg)){
+  alert("Enter a valid package name, e.g. com.dregon.myapp");
+  return;
+ }
+ if(icon.size>256*1024){
+  alert("Icon must be 256 KB or smaller.");
+  return;
+ }
+ alert("Details checked! Cloud build connection is the next step.");
+}
+</script>
+</body>
+</html>
