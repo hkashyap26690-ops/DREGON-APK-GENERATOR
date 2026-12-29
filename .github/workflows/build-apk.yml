@@ -104,6 +104,13 @@ jobs:
           npx capacitor-assets generate --android
           npx cap sync android
 
+          
+      - name: Remove Default Adaptive Icons
+        run: |
+          rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          
+
       - name: Build APK
         run: |
           cd website-apk/android
