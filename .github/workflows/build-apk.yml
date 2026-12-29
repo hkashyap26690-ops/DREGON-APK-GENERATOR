@@ -1,3 +1,4 @@
+
 name: Build Website APK
 
 on:
@@ -24,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -38,7 +42,14 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Create Capacitor project
+      - name: Check Icon
+        run: |
+          test -f icon.png || {
+            echo "icon.png is missing from repository root"
+            exit 1
+          }
+
+      - name: Create Capacitor Project
         shell: bash
         env:
           SITE_URL: ${{ inputs.website_url }}
@@ -63,7 +74,8 @@ jobs:
               "@capacitor/android": "^7.0.0"
             },
             "devDependencies": {
-              "@capacitor/cli": "^7.0.0"
+              "@capacitor/cli": "^7.0.0",
+              "@capacitor/assets": "^3.0.5"
             }
           }
           EOF
@@ -85,7 +97,11 @@ jobs:
           mkdir www
           echo '<html><body>Loading...</body></html>' > www/index.html
 
+          mkdir assets
+          cp ../icon.png assets/icon-only.png
+
           npx cap add android
+          npx capacitor-assets generate --android
           npx cap sync android
 
       - name: Build APK
