@@ -1,73 +1,194 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DREGON APK GENERATOR</title>
-<style>
-*{box-sizing:border-box}
-body{
- margin:0;background:#080808;color:white;
- font-family:Arial,sans-serif;padding:20px
-}
-.container{max-width:480px;margin:25px auto}
-.logo{
- text-align:center;font-size:30px;font-weight:900;
- color:#ff6a00;margin:25px 0
-}
-.subtitle{text-align:center;color:#aaa;margin-bottom:30px}
-.card{
- background:#171717;border:1px solid #333;
- padding:22px;border-radius:16px
-}
-h2{color:#ff6a00;text-align:center}
-label{display:block;margin:18px 0 8px;color:#ddd}
-input{
- width:100%;padding:14px;border-radius:9px;
- border:1px solid #444;background:#090909;
- color:white;font-size:15px
-}
-button{
- width:100%;padding:15px;margin-top:22px;
- background:#ff6a00;color:white;border:0;
- border-radius:10px;font-size:17px;font-weight:bold
-}
-.note{color:#aaa;font-size:12px;line-height:1.6}
-.footer{text-align:center;color:#666;margin-top:25px;font-size:12px}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080808">
+  <title>DREGON APK GENERATOR</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #080808;
+      color: white;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    header {
+      text-align: center;
+      padding: 25px 10px;
+    }
+
+    .logo {
+      color: #ff6a00;
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+
+    header p {
+      color: #999;
+      margin-top: 9px;
+      font-size: 13px;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 15px auto;
+      background: #141414;
+      border: 1px solid #292929;
+      border-radius: 16px;
+      padding: 23px;
+    }
+
+    h2 {
+      font-size: 21px;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #999;
+      font-size: 13px;
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: #ddd;
+      margin: 18px 0 8px;
+    }
+
+    input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #333;
+      border-radius: 9px;
+      background: #090909;
+      color: white;
+      outline: none;
+      font-size: 14px;
+    }
+
+    input:focus {
+      border-color: #ff6a00;
+    }
+
+    input[type="file"] {
+      padding: 11px;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 25px;
+      padding: 16px;
+      background: #ff6a00;
+      border: none;
+      border-radius: 9px;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:active {
+      opacity: 0.8;
+    }
+
+    .note {
+      margin-top: 17px;
+      padding: 12px;
+      background: #20170f;
+      border: 1px solid #49301c;
+      border-radius: 8px;
+      color: #d8b99d;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    footer {
+      text-align: center;
+      color: #777;
+      font-size: 12px;
+      padding: 20px 0;
+    }
+  </style>
 </head>
+
 <body>
-<div class="container">
- <div class="logo">🐉 DREGON</div>
- <div class="subtitle">YOUR ANDROID APP BUILDER</div>
 
- <div class="card">
-  <h2>APK GENERATOR</h2>
+  <header>
+    <div class="logo">DREGON</div>
+    <p>APK GENERATOR</p>
+  </header>
 
-  <label>Website URL</label>
-  <input id="url" type="url" placeholder="https://example.com">
+  <main class="container">
+    <h2>Create Your Android App</h2>
 
-  <label>App Name</label>
-  <input id="appname" type="text" placeholder="My Android App">
+    <p class="subtitle">
+      Enter your website details to prepare an Android app build.
+    </p>
 
-  <label>Package Name</label>
-  <input id="package" type="text" placeholder="com.example.myapp">
+    <form onsubmit="event.preventDefault(); checkForm();">
 
-  <label>App Icon (PNG)</label>
-  <input id="icon" type="file" accept="image/png">
+      <label for="url">Website HTTPS URL</label>
+      <input
+        type="url"
+        id="url"
+        placeholder="https://example.com"
+        required
+      >
 
-  <button type="button" onclick="checkForm()">CONTINUE</button>
+      <label for="appname">Application Name</label>
+      <input
+        type="text"
+        id="appname"
+        placeholder="My Android App"
+        maxlength="50"
+        required
+      >
 
-  <p class="note">
-   APK builds will run through a cloud build system.
-   This page is the setup interface; APK generation
-   will be connected in the next steps.
-  </p>
- </div>
- <div class="footer">DREGON APK GENERATOR • VERSION 1.0</div>
-</div>
+      <label for="package">Package Name</label>
+      <input
+        type="text"
+        id="package"
+        placeholder="com.example.myapp"
+        required
+      >
 
-<script src="script.js"></script>
+      <label for="icon">Application PNG Icon (Max 256 KB)</label>
+      <input
+        type="file"
+        id="icon"
+        accept="image/png"
+        required
+      >
+
+      <button type="submit">CONTINUE</button>
+
+    </form>
+
+    <div class="note">
+      Use this generator for ordinary informational websites that
+      you own or have permission to package. Build requests are
+      subject to validation.
+    </div>
+  </main>
+
+  <footer>
+    © 2026 DREGON APK GENERATOR
+  </footer>
+
+  <script src="script.js"></script>
+
 </body>
 </html>
-
