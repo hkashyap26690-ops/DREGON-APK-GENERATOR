@@ -1,4 +1,3 @@
-
 name: Build Website APK
 
 on:
@@ -45,7 +44,7 @@ jobs:
       - name: Check Icon
         run: |
           test -f icon.png || {
-            echo "icon.png is missing from repository root"
+            echo "icon.png is missing"
             exit 1
           }
 
@@ -55,11 +54,24 @@ jobs:
           SITE_URL: ${{ inputs.website_url }}
           APP_NAME: ${{ inputs.app_name }}
           APP_ID: ${{ inputs.package_name }}
+          FIREBASE_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
         run: |
           set -e
 
-          [[ "$SITE_URL" =~ ^https:// ]] || exit 1
-          [[ "$APP_ID" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ ]] || exit 1
+          [[ "$SITE_URL" =~ ^https:// ]] || {
+            echo "HTTPS URL required"
+            exit 1
+          }
+
+          [[ "$APP_ID" =~ ^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$ ]] || {
+            echo "Invalid Android package name"
+            exit 1
+          }
+
+          test -n "$FIREBASE_JSON" || {
+            echo "FIREBASE_GOOGLE_SERVICES_JSON secret missing"
+            exit 1
+          }
 
           mkdir website-apk
           cd website-apk
@@ -71,7 +83,9 @@ jobs:
             "private": true,
             "dependencies": {
               "@capacitor/core": "^7.0.0",
-              "@capacitor/android": "^7.0.0"
+              "@capacitor/android": "^7.0.0",
+              "@capacitor-firebase/authentication": "7.1.0",
+              "firebase": "^11.0.0"
             },
             "devDependencies": {
               "@capacitor/cli": "^7.0.0",
@@ -90,6 +104,12 @@ jobs:
             "server": {
               "url": "$SITE_URL",
               "cleartext": false
+            },
+            "plugins": {
+              "FirebaseAuthentication": {
+                "skipNativeAuth": true,
+                "providers": ["google.com"]
+              }
             }
           }
           EOF
@@ -101,20 +121,80 @@ jobs:
           cp ../icon.png assets/icon-only.png
 
           npx cap add android
+
+          mkdir -p android/app
+          printf '%s' "$FIREBASE_JSON" > android/app/google-services.json
+
+          python3 - <<'PY'
+          import json
+          p = "android/app/google-services.json"
+          with open(p) as f:
+              data = json.load(f)
+
+          app_id = __import__("os").environ["APP_ID"]
+          packages = [
+              c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for c in data.get("client", [])
+          ]
+
+          if app_id not in packages:
+              raise SystemExit("Firebase JSON package name does not match APP_ID")
+          print("Firebase package name verified")
+          PY
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/variables.gradle")
+          s = p.read_text()
+
+          if "rgcfaIncludeGoogle" not in s:
+              s = re.sub(
+                  r"ext\s*\{",
+                  "ext {\n    rgcfaIncludeGoogle = true",
+                  s,
+                  count=1
+              )
+              p.write_text(s)
+
+          p = Path("android/build.gradle")
+          s = p.read_text()
+
+          if "com.google.gms:google-services" not in s:
+              match = re.search(r"dependencies\s*\{", s)
+              if not match:
+                  raise SystemExit("Could not find root Gradle dependencies block")
+              pos = match.end()
+              s = s[:pos] + "\n        classpath 'com.google.gms:google-services:4.4.2'" + s[pos:]
+              p.write_text(s)
+
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+
+          if "com.google.gms.google-services" not in s:
+              s = s.replace(
+                  "apply plugin: 'com.android.application'",
+                  "apply plugin: 'com.android.application'\napply plugin: 'com.google.gms.google-services'",
+                  1
+              )
+              p.write_text(s)
+          PY
+
+          npx cap sync android
           npx capacitor-assets generate --android
           npx cap sync android
 
-          
       - name: Remove Default Adaptive Icons
         run: |
           rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-          
 
       - name: Build APK
         run: |
           cd website-apk/android
           chmod +x gradlew
+          ./gradlew signingReport
           ./gradlew assembleDebug
 
       - name: Upload APK
