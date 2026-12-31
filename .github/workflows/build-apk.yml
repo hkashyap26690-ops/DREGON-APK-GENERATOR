@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout APK Generator
         uses: actions/checkout@v4
 
       - name: Setup Node
@@ -48,6 +48,10 @@ jobs:
             exit 1
           }
 
+      - name: Download Website Source
+        run: |
+          git clone --depth 1 https://github.com/hkashyap26690-ops/DREGON-TURNAMENT-.git website-source
+
       - name: Create Capacitor Project
         shell: bash
         env:
@@ -69,7 +73,7 @@ jobs:
           }
 
           test -n "$FIREBASE_JSON" || {
-            echo "FIREBASE_GOOGLE_SERVICES_JSON secret missing"
+            echo "Firebase secret missing"
             exit 1
           }
 
@@ -89,7 +93,8 @@ jobs:
             },
             "devDependencies": {
               "@capacitor/cli": "^7.0.0",
-              "@capacitor/assets": "^3.0.5"
+              "@capacitor/assets": "^3.0.5",
+              "esbuild": "^0.24.0"
             }
           }
           EOF
@@ -101,10 +106,6 @@ jobs:
             "appId": "$APP_ID",
             "appName": "$APP_NAME",
             "webDir": "www",
-            "server": {
-              "url": "$SITE_URL",
-              "cleartext": false
-            },
             "plugins": {
               "FirebaseAuthentication": {
                 "skipNativeAuth": true,
@@ -115,7 +116,46 @@ jobs:
           EOF
 
           mkdir www
-          echo '<html><body>Loading...</body></html>' > www/index.html
+          cp -a ../website-source/. www/
+          rm -rf www/.git
+
+          cat > auth-bridge-entry.js <<'EOF'
+          import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+          window.FirebaseAuthentication = FirebaseAuthentication;
+          EOF
+
+          npx esbuild auth-bridge-entry.js \
+            --bundle \
+            --format=iife \
+            --platform=browser \
+            --outfile=www/capacitor-auth-bridge.js
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          files = list(Path("www").glob("*.html"))
+          if not files:
+              raise SystemExit("No HTML files found in website source")
+
+          for p in files:
+              s = p.read_text()
+              if "capacitor-auth-bridge.js" in s:
+                  continue
+
+              pattern = re.compile(
+                  r'(<script\b[^>]*src=["\'][^"\']*script\.js(?:\?[^"\']*)?["\'][^>]*>)',
+                  re.I
+              )
+              updated, count = pattern.subn(
+                  '<script src="./capacitor-auth-bridge.js"></script>\n\\1',
+                  s,
+                  count=1
+              )
+              if count:
+                  p.write_text(updated)
+                  print("Bridge added:", p)
+          PY
 
           mkdir assets
           cp ../icon.png assets/icon-only.png
@@ -126,19 +166,20 @@ jobs:
           printf '%s' "$FIREBASE_JSON" > android/app/google-services.json
 
           python3 - <<'PY'
-          import json
-          p = "android/app/google-services.json"
-          with open(p) as f:
+          import json, os
+
+          with open("android/app/google-services.json") as f:
               data = json.load(f)
 
-          app_id = __import__("os").environ["APP_ID"]
+          app_id = os.environ["APP_ID"]
           packages = [
               c.get("client_info", {}).get("android_client_info", {}).get("package_name")
               for c in data.get("client", [])
           ]
 
           if app_id not in packages:
-              raise SystemExit("Firebase JSON package name does not match APP_ID")
+              raise SystemExit("Firebase package name does not match APP_ID")
+
           print("Firebase package name verified")
           PY
 
@@ -164,7 +205,7 @@ jobs:
           if "com.google.gms:google-services" not in s:
               match = re.search(r"dependencies\s*\{", s)
               if not match:
-                  raise SystemExit("Could not find root Gradle dependencies block")
+                  raise SystemExit("Root Gradle dependencies block not found")
               pos = match.end()
               s = s[:pos] + "\n        classpath 'com.google.gms:google-services:4.4.2'" + s[pos:]
               p.write_text(s)
@@ -185,20 +226,11 @@ jobs:
           npx capacitor-assets generate --android
           npx cap sync android
 
-      - name: Remove Default Adaptive Icons
-        run: |
-          rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-
-      
       - name: Build APK
         run: |
           cd website-apk/android
           chmod +x gradlew
           ./gradlew assembleDebug
-          echo "===== APK SHA-1 FINGERPRINT ====="
-          keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk
-          
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
