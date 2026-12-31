@@ -190,12 +190,15 @@ jobs:
           rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
+      
       - name: Build APK
         run: |
           cd website-apk/android
           chmod +x gradlew
-          ./gradlew signingReport
           ./gradlew assembleDebug
+          echo "===== APK SHA-1 FINGERPRINT ====="
+          keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk
+          
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
