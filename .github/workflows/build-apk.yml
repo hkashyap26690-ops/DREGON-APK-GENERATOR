@@ -1,11 +1,10 @@
-
 name: Build Website APK
 
 on:
   workflow_dispatch:
     inputs:
       website_url:
-        description: "HTTPS website URL"
+        description: "Website URL"
         required: true
         type: string
       app_name:
@@ -25,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout APK Generator
         uses: actions/checkout@v4
 
       - name: Setup Node
@@ -70,16 +69,18 @@ jobs:
           }
 
           test -n "$FIREBASE_JSON" || {
-            echo "FIREBASE_GOOGLE_SERVICES_JSON secret missing"
+            echo "Firebase JSON secret missing"
             exit 1
           }
 
           mkdir website-apk
           cd website-apk
 
+          git clone --depth 1 https://github.com/hkashyap26690-ops/DREGON-TURNAMENT-.git www
+
           cat > package.json <<'EOF'
           {
-            "name": "website-apk",
+            "name": "dregon-tournament-apk",
             "version": "1.0.0",
             "private": true,
             "dependencies": {
@@ -90,7 +91,8 @@ jobs:
             },
             "devDependencies": {
               "@capacitor/cli": "^7.0.0",
-              "@capacitor/assets": "^3.0.5"
+              "@capacitor/assets": "^3.0.5",
+              "esbuild": "^0.24.2"
             }
           }
           EOF
@@ -102,10 +104,6 @@ jobs:
             "appId": "$APP_ID",
             "appName": "$APP_NAME",
             "webDir": "www",
-            "server": {
-              "url": "$SITE_URL",
-              "cleartext": false
-            },
             "plugins": {
               "FirebaseAuthentication": {
                 "skipNativeAuth": true,
@@ -115,8 +113,32 @@ jobs:
           }
           EOF
 
-          mkdir www
-          echo '<html><body>Loading...</body></html>' > www/index.html
+          cat > auth-bridge-entry.js <<'EOF'
+          import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+          window.FirebaseAuthentication = FirebaseAuthentication;
+          EOF
+
+          npx esbuild auth-bridge-entry.js --bundle --format=iife --platform=browser --outfile=www/capacitor-auth-bridge.js
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          for p in Path("www").rglob("*.html"):
+              s = p.read_text(encoding="utf-8")
+
+              pattern = r'(<script\b[^>]*src=["\'][^"\']*script\.js["\'][^>]*>\s*</script>)'
+
+              if "capacitor-auth-bridge.js" not in s:
+                  s = re.sub(
+                      pattern,
+                      '<script src="capacitor-auth-bridge.js"></script>\n\\1',
+                      s,
+                      flags=re.IGNORECASE
+                  )
+
+              p.write_text(s, encoding="utf-8")
+          PY
 
           mkdir assets
           cp ../icon.png assets/icon-only.png
@@ -143,7 +165,7 @@ jobs:
           ]
 
           if app_id not in packages:
-              raise SystemExit("Firebase JSON package name does not match APP_ID")
+              raise SystemExit("Firebase package name does not match APP_ID")
 
           print("Firebase package name verified")
           PY
@@ -171,7 +193,7 @@ jobs:
               match = re.search(r"dependencies\s*\{", s)
 
               if not match:
-                  raise SystemExit("Could not find root Gradle dependencies block")
+                  raise SystemExit("Root Gradle dependencies block missing")
 
               pos = match.end()
 
