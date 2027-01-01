@@ -280,6 +280,15 @@ jobs:
           echo "===== APK SHA-1 FINGERPRINT ====="
           keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk
 
+          
+      - name: Upload Permanent Key Setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: DREGON-Signing-Key-Setup
+          path: /tmp/dregon-keystore-base64.txt
+          if-no-files-found: ignore
+          
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
