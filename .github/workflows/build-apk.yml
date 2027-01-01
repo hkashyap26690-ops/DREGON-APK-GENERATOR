@@ -226,6 +226,51 @@ jobs:
           rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           rm -f website-apk/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
+          
+      - name: Prepare Permanent Signing Key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -e
+          cd website-apk/android/app
+
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > dregon-debug.keystore
+          else
+            keytool -genkeypair -v \
+              -keystore dregon-debug.keystore \
+              -storepass android \
+              -alias dregon \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=DREGON Debug,O=DREGON,C=IN"
+
+            base64 -w 0 dregon-debug.keystore \
+              > /tmp/dregon-keystore-base64.txt
+          fi
+
+          cat >> build.gradle <<'EOF'
+
+          android {
+            signingConfigs {
+              dregonDebug {
+                storeFile file("dregon-debug.keystore")
+                storePassword "android"
+                keyAlias "dregon"
+                keyPassword "android"
+              }
+            }
+            buildTypes {
+              debug {
+                signingConfig signingConfigs.dregonDebug
+              }
+            }
+          }
+          EOF
+
+
       - name: Build APK
         run: |
           cd website-apk/android
